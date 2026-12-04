@@ -1,0 +1,25 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+columnUniques := import(":column-uniques")
+
+columnOf := func(values) {
+	return {
+		data: {
+			getDataAsJson: func() {
+				return {data: values}
+			}
+		}
+	}
+}
+
+Test_unique_values_are_sorted := func() {
+	test.isEqual(["blood", "lung"], columnUniques.collect(columnOf({s1: "lung", s2: "blood", s3: "lung"})), "sorted, without repeats")
+}
+
+Test_column_without_values_gives_none := func() {
+	test.isEqual([], columnUniques.collect(columnOf(undefined)), "no values")
+}
+
+// A specs-only bundle leaves data undefined when upstream resolves to no result.
+Test_column_without_data_gives_none := func() {
+	test.isEqual([], columnUniques.collect({spec: {}}), "no data, no scan")
+}

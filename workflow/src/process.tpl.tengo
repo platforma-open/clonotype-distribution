@@ -8,9 +8,9 @@ assets := import("@platforma-sdk/workflow-tengo:assets")
 xsv := import("@platforma-sdk/workflow-tengo:pframes.xsv")
 pframes := import("@platforma-sdk/workflow-tengo:pframes")
 pSpec := import("@platforma-sdk/workflow-tengo:pframes.spec")
-slices := import("@platforma-sdk/workflow-tengo:slices")
 json := import("json")
 traceLabel := import(":trace-label")
+columnUniques := import(":column-uniques")
 
 analysisSw := assets.importSoftware("@platforma-open/milaboratories.spatiotemporal-analysis.software:compartment-analysis")
 
@@ -24,25 +24,6 @@ self.awaitState("columns", "PColumnBundle")
 // the PFrame spec without producing a usable dropdown.
 maxDiscreteValues := 50
 
-// Scan column data for unique values (sorted, for spec stability). Blocks the
-// body on data availability — use only as fallback when upstream omits
-// pl7.app/discreteValues.
-collectColumnUniques := func(col) {
-	dataJson := col.data.getDataAsJson()
-	seen := {}
-	unique := []
-	if dataJson.data != undefined {
-		for _, v in dataJson.data {
-			key := string(v)
-			if !seen[key] {
-				seen[key] = true
-				unique = append(unique, v)
-			}
-		}
-	}
-	return slices.quickSort(unique)
-}
-
 self.body(func(inputs) {
 	columns := inputs.columns
 	blockId := inputs.blockId
@@ -55,7 +36,7 @@ self.body(func(inputs) {
 	hasSubject := inputs.subjectColumnRef != undefined
 
 	// Prefer the upstream pl7.app/discreteValues annotation (no data scan).
-	// Fall back to collectColumnUniques for legacy upstreams that lack it —
+	// Fall back to columnUniques.collect for legacy upstreams that lack it —
 	// that path delays spec publication but keeps the dropdown working.
 	groupingDiscreteValues := ""
 	if hasGrouping {
@@ -64,7 +45,7 @@ self.body(func(inputs) {
 			groupingDiscreteValues = groupingSpec.annotations["pl7.app/discreteValues"]
 		} else {
 			groupingCol := columns.getColumn(inputs.groupingColumnRef)
-			uniques := collectColumnUniques(groupingCol)
+			uniques := columnUniques.collect(groupingCol)
 			if len(uniques) > 0 && len(uniques) <= maxDiscreteValues {
 				groupingDiscreteValues = string(json.encode(uniques))
 			}
