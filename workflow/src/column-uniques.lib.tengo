@@ -1,0 +1,29 @@
+ll := import("@platforma-sdk/workflow-tengo:ll")
+slices := import("@platforma-sdk/workflow-tengo:slices")
+
+// Scan column data for unique values (sorted, for spec stability). Blocks the
+// body on data availability — use only as fallback when upstream omits
+// pl7.app/discreteValues.
+collect := func(col) {
+	// data is undefined when upstream resolved to no result; skip the scan.
+	if is_undefined(col) || is_undefined(col.data) || !is_callable(col.data.getDataAsJson) {
+		return []
+	}
+	dataJson := col.data.getDataAsJson()
+	seen := {}
+	unique := []
+	if dataJson.data != undefined {
+		for _, v in dataJson.data {
+			key := string(v)
+			if !seen[key] {
+				seen[key] = true
+				unique = append(unique, v)
+			}
+		}
+	}
+	return slices.quickSort(unique)
+}
+
+export ll.toStrict({
+	collect: collect
+})
