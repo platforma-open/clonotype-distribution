@@ -1,0 +1,59 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+pickedColumns := import(":picked-columns")
+
+// A ref the bundle resolved has a spec; a ref to a column its producer removed has none.
+specs := {
+	abundance: {name: "abundance"},
+	grouping: {name: "grouping"},
+	temporal: {name: "temporal"},
+	subject: {name: "subject"}
+}
+
+columns := {
+	getSpec: func(ref) {
+		return specs[ref]
+	}
+}
+
+inputs := func(overrides) {
+	res := {
+		abundanceRef: "abundance",
+		groupingColumnRef: undefined,
+		temporalColumnRef: undefined,
+		subjectColumnRef: undefined
+	}
+	for k, v in overrides {
+		res[k] = v
+	}
+	return res
+}
+
+Test_resolved_picks_report_nothing := func() {
+	test.isEqual([], pickedColumns.unresolved(columns, inputs({
+		groupingColumnRef: "grouping",
+		temporalColumnRef: "temporal",
+		subjectColumnRef: "subject"
+	})), "every pick resolved")
+}
+
+Test_unset_picks_are_not_checked := func() {
+	test.isEqual([], pickedColumns.unresolved(columns, inputs({})), "only abundance is set")
+}
+
+Test_removed_grouping_column_is_reported := func() {
+	test.isEqual(["Grouping variable"], pickedColumns.unresolved(columns, inputs({
+		groupingColumnRef: "removed"
+	})), "grouping column is gone")
+}
+
+Test_every_removed_column_is_reported_in_settings_order := func() {
+	test.isEqual(
+		["Abundance", "Subject variable", "Grouping variable", "Temporal variable"],
+		pickedColumns.unresolved(columns, {
+			abundanceRef: "gone1",
+			subjectColumnRef: "gone2",
+			groupingColumnRef: "gone3",
+			temporalColumnRef: "gone4"
+		}),
+		"all four gone")
+}

@@ -9,8 +9,11 @@ xsv := import("@platforma-sdk/workflow-tengo:pframes.xsv")
 pframes := import("@platforma-sdk/workflow-tengo:pframes")
 pSpec := import("@platforma-sdk/workflow-tengo:pframes.spec")
 slices := import("@platforma-sdk/workflow-tengo:slices")
+ll := import("@platforma-sdk/workflow-tengo:ll")
 json := import("json")
+text := import("text")
 traceLabel := import(":trace-label")
+pickedColumns := import(":picked-columns")
 
 analysisSw := assets.importSoftware("@platforma-open/milaboratories.spatiotemporal-analysis.software:compartment-analysis")
 
@@ -46,6 +49,13 @@ collectColumnUniques := func(col) {
 self.body(func(inputs) {
 	columns := inputs.columns
 	blockId := inputs.blockId
+
+	unresolved := pickedColumns.unresolved(columns, inputs)
+	if len(unresolved) > 0 {
+		ll.panic("The column picked in %s is no longer available upstream. Select it again.",
+			text.join(unresolved, ", "))
+	}
+
 	abundanceSpec := columns.getSpec(inputs.abundanceRef)
 	mode := inputs.calculationMode
 	normalization := inputs.normalization
