@@ -1,0 +1,33 @@
+ll := import("@platforma-sdk/workflow-tengo:ll")
+
+// Each column the user picks: its input field and the name of its setting in the UI.
+PICKS := [
+	["abundanceRef", "Abundance"],
+	["subjectColumnRef", "Subject variable"],
+	["groupingColumnRef", "Grouping variable"],
+	["temporalColumnRef", "Temporal variable"]
+]
+
+/**
+ * The settings whose picked column the bundle could not resolve. A ref to a column
+ * its producer no longer exports (a metadata column deleted or re-created upstream)
+ * resolves to no result: the bundle holds it with no spec and no data.
+ *
+ * @param columns - the PColumn bundle
+ * @param inputs - the template inputs
+ * @return names - setting names, in settings order; empty when every pick resolved
+ */
+unresolved := func(columns, inputs) {
+	names := []
+	for pick in PICKS {
+		ref := inputs[pick[0]]
+		if !is_undefined(ref) && is_undefined(columns.getSpec(ref)) {
+			names = append(names, pick[1])
+		}
+	}
+	return names
+}
+
+export ll.toStrict({
+	unresolved: unresolved
+})
