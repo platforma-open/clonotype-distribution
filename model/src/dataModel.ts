@@ -23,22 +23,24 @@ export const blockDataModel = new DataModelBuilder({ kind })
     ...rest,
     subtitleLabel: "",
   }))
-  .init(({ params }) => ({
-    customBlockLabel: params?.customBlockLabel ?? "",
+  // The defaults only: the model declares `applyParams`, so a block created from params is
+  // `applyParams(defaults, params)`.
+  .init(() => ({
+    customBlockLabel: "",
     // The columns' result-pool labels are out of reach here; the UI fills them in once it opens.
     subtitleLabel: "",
-    abundanceRef: params?.abundanceRef,
-    filterRef: params?.filterRef,
-    calculationMode: params?.calculationMode ?? ("population" as const),
-    groupingColumnRef: params?.groupingColumnRef,
-    temporalColumnRef: params?.temporalColumnRef,
-    timepointOrder: params?.timepointOrder ?? [],
-    subjectColumnRef: params?.subjectColumnRef,
-    normalization: params?.normalization ?? ("relative-frequency" as const),
-    presenceThreshold: params?.presenceThreshold ?? 0,
-    minAbundanceThreshold: params?.minAbundanceThreshold ?? 0,
-    minSubjectCount: params?.minSubjectCount ?? 1,
-    topN: params?.topN ?? 20,
+    abundanceRef: undefined,
+    filterRef: undefined,
+    calculationMode: "population" as const,
+    groupingColumnRef: undefined,
+    temporalColumnRef: undefined,
+    timepointOrder: [],
+    subjectColumnRef: undefined,
+    normalization: "relative-frequency" as const,
+    presenceThreshold: 0,
+    minAbundanceThreshold: 0,
+    minSubjectCount: 1,
+    topN: 20,
 
     tableState: createPlDataTableStateV2(),
     heatmapState: {

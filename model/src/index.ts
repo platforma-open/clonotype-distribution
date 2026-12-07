@@ -18,6 +18,7 @@ import { findColumn, getOutputColumns, toIdsAndSpecs, toPColumns } from "./colum
 import { blockDataModel } from "./dataModel";
 import { defaultSubtitle, labelFromParams } from "./label";
 import { getMetadataOptions } from "./metadata";
+import { applyParams, deriveTemplateParams } from "./params";
 import type { BlockArgs } from "./types";
 
 export type { AbundancePick } from "./abundance";
@@ -74,24 +75,9 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
     return issues;
   })
 
-  // Inverse of the kind's init-params contract: every field a user sets by
-  // hand. `subtitleLabel` is display text the UI copies from the result pool,
-  // so it is never templated.
-  .templateParams((data) => ({
-    abundanceRef: data.abundanceRef,
-    filterRef: data.filterRef,
-    calculationMode: data.calculationMode,
-    subjectColumnRef: data.subjectColumnRef,
-    groupingColumnRef: data.groupingColumnRef,
-    temporalColumnRef: data.temporalColumnRef,
-    timepointOrder: data.timepointOrder,
-    normalization: data.normalization,
-    presenceThreshold: data.presenceThreshold,
-    minAbundanceThreshold: data.minAbundanceThreshold,
-    minSubjectCount: data.minSubjectCount,
-    topN: data.topN,
-    customBlockLabel: data.customBlockLabel,
-  }))
+  .templateParams(deriveTemplateParams)
+
+  .applyParams(applyParams)
 
   // Abundance column options
   .output("abundanceOptions", (ctx) => getAbundanceOptions(ctx))
