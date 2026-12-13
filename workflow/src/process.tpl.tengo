@@ -123,11 +123,13 @@ self.body(func(inputs) {
 	inputCsv := csvBuilder.build()
 
 	// Run Python analysis
+	// 2x measured need at 50 groups
+	analysisRam := exec.formula.size("csv").times(103).plus(exec.formula.gib(2)).
+		atLeast(exec.formula.gib(4)).staticFallback(exec.formula.gib(8))
 	runAnalysis := exec.builder().
 		software(analysisSw).
-		mem("8GiB").
-		cpu(4).
-		addFile("input.csv", inputCsv).
+		resources({ onCPU: { cpu: 4, ram: analysisRam } }).
+		addFile("input.csv", inputCsv, { tag: "csv" }).
 		arg("input.csv").
 		arg("--calculation-mode").arg(mode).
 		arg("--normalization").arg(normalization).
@@ -438,7 +440,7 @@ self.body(func(inputs) {
 
 	mainCsv := runAnalysis.getFile("result_main.csv")
 	mainPf := buildTracedPf(xsv.importFile(mainCsv, "csv", mainImportParams,
-		{cpu: 1, mem: "8GiB", splitDataAndSpec: true}))
+		{cpu: 1, splitDataAndSpec: true}))
 
 	// Heatmap PFrame
 	heatmapPf := undefined
