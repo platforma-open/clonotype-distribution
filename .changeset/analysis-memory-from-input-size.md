@@ -4,4 +4,4 @@
 "@platforma-open/milaboratories.spatiotemporal-analysis.kind": patch
 ---
 
-The distribution analysis requests memory from the size of its input table instead of a fixed 8 GiB, and the main results import sizes itself from its file, so large datasets no longer run out of memory and small ones start sooner. A step that runs out of memory now retries up to twice, each time with double the memory.
+The distribution analysis and main results import now size memory from their input files. On supported queues, the analysis can retry twice after an out-of-memory failure, doubling memory each time.

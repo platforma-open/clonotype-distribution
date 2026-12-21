@@ -4,6 +4,9 @@
 
 self := import("@platforma-sdk/workflow-tengo:tpl")
 exec := import("@platforma-sdk/workflow-tengo:exec")
+execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
+execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
+feats := import("@platforma-sdk/workflow-tengo:feats")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 xsv := import("@platforma-sdk/workflow-tengo:pframes.xsv")
 pframes := import("@platforma-sdk/workflow-tengo:pframes")
@@ -177,11 +180,10 @@ self.body(func(inputs) {
 		runAnalysis = runAnalysis.saveFile("result_per_subject.csv")
 	}
 
-	runAnalysis = runAnalysis.
-		//printErrStreamToStdout(). <- do not save stdout content as it is unused
-		//saveStdoutContent(). to prevent CID conflicts
-		oomRetry().
-		run()
+	if execLimits.oomFallbacksSupported(execConstants.HEAVY_QUEUE) {
+		runAnalysis.oomRetry()
+	}
+	runAnalysis = runAnalysis.run()
 
 	elementAxisSpec := abundanceSpec.axesSpec[1]
 
@@ -440,8 +442,11 @@ self.body(func(inputs) {
 	}
 
 	mainCsv := runAnalysis.getFile("result_main.csv")
-	mainPf := buildTracedPf(xsv.importFile(mainCsv, "csv", mainImportParams,
-		{cpu: 1, splitDataAndSpec: true}))
+	mainOpts := { cpu: 1, splitDataAndSpec: true }
+	if !feats.hasBlobSize {
+		mainOpts.mem = "8GiB"
+	}
+	mainPf := buildTracedPf(xsv.importFile(mainCsv, "csv", mainImportParams, mainOpts))
 
 	// Heatmap PFrame
 	heatmapPf := undefined
