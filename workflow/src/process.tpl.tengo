@@ -424,6 +424,8 @@ self.body(func(inputs) {
 
 	mainCsv := runAnalysis.getFile("result_main.csv")
 	mainOpts := { cpu: 1, splitDataAndSpec: true }
+	// Older backends cannot determine input size.
+	// Preserve the previous 8 GiB allocation on those backends.
 	if !feats.hasBlobSize {
 		mainOpts.mem = "8GiB"
 	}

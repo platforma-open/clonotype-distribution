@@ -28,6 +28,8 @@ export func(abundance, subset, metadata) {
 	}
 
 	wf := pt.workflow().cpu(1)
+	// Older backends cannot determine input size.
+	// Preserve the previous 8 GiB allocation on those backends.
 	if feats.hasBlobSize {
 		wf.memFloor(resources.exportFloor).memIntercept(resources.exportIntercept).memSlope(resources.exportSlope)
 	} else {

@@ -13,6 +13,7 @@ groupCount := func(annotation) {
 
 // The measured CSV multipliers cover up to 50 and 100 groups respectively.
 // When a grouping column lacks a usable group count, budget for the larger case.
+// Backends without resource formulas use the previous 8 GiB request.
 analysisRam := func(hasGrouping, groupCount) {
 	wide := hasGrouping && (groupCount == 0 || groupCount > 50)
 	return f.size("csv").times(wide ? 230 : 103).plus(f.gib(2)).
