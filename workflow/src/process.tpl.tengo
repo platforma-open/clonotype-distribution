@@ -159,6 +159,8 @@ self.body(func(inputs) {
 		runAnalysis = runAnalysis.saveFile("result_per_subject.csv")
 	}
 
+	// Without OOM reporting, oomRetry() starts with the largest retry
+	// allocation. Keep the original request on unsupported queues.
 	if execLimits.oomFallbacksSupported(execConstants.HEAVY_QUEUE) {
 		runAnalysis.oomRetry()
 	}
