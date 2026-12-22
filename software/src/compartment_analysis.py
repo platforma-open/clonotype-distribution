@@ -350,7 +350,14 @@ def _grouping_metrics_from_wide(
     if missing:
         wide = wide.with_columns(*[pl.lit(0.0).alias(c) for c in missing])
 
-    total = pl.sum_horizontal(*[pl.col(c) for c in categories])
+    # Evaluate once to avoid expanding a full row reduction in every category expression.
+    # Keep the results separate so their names cannot shadow category labels.
+    columns = [pl.col(c) for c in categories]
+    reductions = wide.select(
+        pl.sum_horizontal(*columns).alias("total"),
+        pl.max_horizontal(*columns).alias("maximum"),
+    )
+    total = pl.lit(reductions["total"])
 
     # Count nonzero categories per row (N in RI formula).
     n_nonzero = pl.sum_horizontal(
@@ -378,7 +385,7 @@ def _grouping_metrics_from_wide(
     # Dominant: alphabetically first column equal to row max (R12).
     # Build chain in reverse alphabetical order so the alphabetically-first
     # category ends up as the outermost (first-evaluated) when-branch.
-    max_val = pl.max_horizontal(*[pl.col(c) for c in categories])
+    max_val = pl.lit(reductions["maximum"])
     dominant_expr = pl.lit(None).cast(pl.String)
     for c in sorted(categories, reverse=True):
         dominant_expr = pl.when(pl.col(c) == max_val).then(pl.lit(c)).otherwise(dominant_expr)
