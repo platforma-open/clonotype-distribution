@@ -1,0 +1,14 @@
+self := import("@platforma-sdk/workflow-tengo:tpl")
+file := import("@platforma-sdk/workflow-tengo:file")
+exportAbundance := import(":export-abundance")
+
+self.defineOutputs("plain", "filtered")
+self.body(func(inputs) {
+	abundance := { spec: inputs.specs.abundance, data: inputs.abundance }
+	subset := { spec: inputs.specs.subset, data: inputs.subset }
+	metadata := [{ name: "grouping", column: { spec: inputs.specs.group, data: inputs.group } }]
+	return {
+		plain: file.exportFile(exportAbundance(abundance, undefined, metadata)),
+		filtered: file.exportFile(exportAbundance(abundance, subset, metadata))
+	}
+})

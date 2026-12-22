@@ -1,0 +1,43 @@
+pt := import("@platforma-sdk/workflow-tengo:pt")
+feats := import("@platforma-sdk/workflow-tengo:feats")
+resources := import(":resources")
+
+export func(abundance, subset, metadata) {
+	axes := abundance.spec.axesSpec
+	frame := pt.p.column("abundance", { spec: abundance.spec, data: abundance.data })
+	selectors := [
+		pt.sc.axis(axes[0]).alias("sampleId"),
+		pt.sc.axis(axes[1]).alias("elementId"),
+		pt.col("abundance")
+	]
+	extra := []
+	for m in metadata {
+		extra = append(extra, pt.p.column(m.name, { spec: m.column.spec, data: m.column.data }))
+		selectors = append(selectors, pt.col(m.name))
+	}
+
+	// The plain CSV builder used a full join. For subsets, only matching
+	// abundance rows survive and sample metadata is left joined onto them.
+	if !is_undefined(subset) {
+		frame = pt.p.inner(frame, pt.p.column("subset", subset))
+		if len(extra) > 0 {
+			frame = pt.p.outer(frame, extra...)
+		}
+	} else if len(extra) > 0 {
+		frame = pt.p.full(append([frame], extra...)...)
+	}
+
+	wf := pt.workflow().cpu(1)
+	if feats.hasBlobSize {
+		wf.memFloor(resources.exportFloor).memIntercept(resources.exportIntercept).memSlope(resources.exportSlope)
+	} else {
+		wf.mem("8GiB")
+	}
+	df := wf.frame(frame)
+	if is_undefined(subset) {
+		// Match the plain CSV builder's empty-string representation of missing values.
+		df = df.select(pt.sc.numeric().fillNull(""), pt.sc.string().fillNull(""))
+	}
+	df.select(selectors...).save("result.csv")
+	return wf.run().getFile("result.csv")
+}

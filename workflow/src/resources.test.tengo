@@ -1,0 +1,44 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+sizing := import("@platforma-sdk/workflow-tengo:pt.sizing")
+units := import("@platforma-sdk/workflow-tengo:units")
+resources := import(":resources")
+
+TestAnalysisMemory := func() {
+	evaluate := func(grouped, count, bytes) {
+		ram := resources.analysisRam(grouped, count)
+		ast := f.resolveAst(ram, { csv: ["input.csv"] }, ["input.csv"])
+		return f.evaluateResource(ast, { size: func(files) { return bytes } }, "ram")
+	}
+	test.isEqual(4 * units.GiB, evaluate(false, 0, 1))
+	test.isEqual(105 * units.GiB, evaluate(false, 0, units.GiB))
+	test.isEqual(105 * units.GiB, evaluate(true, 50, units.GiB))
+	for count in [0, 51, 64, 100] {
+		test.isEqual(182 * units.GiB, evaluate(true, count, units.GiB))
+		test.isEqual(8 * units.GiB, f.fallbackOf(resources.analysisRam(true, count)))
+	}
+}
+
+TestExportMemory := func() {
+	for retry in [false, true] {
+		ram := sizing.ramFormula({
+			canRetry: retry,
+			floor: resources.exportFloor,
+			intercept: resources.exportIntercept,
+			slope: resources.exportSlope
+		})
+		ast := f.resolveAst(ram, {}, ["abundance"])
+		eval := func(bytes) {
+			return f.evaluateResource(ast, { size: func(files) { return bytes } }, "ram")
+		}
+		test.isEqual(4 * units.GiB, eval(1))
+		test.isEqual(12 * units.GiB, eval(512 * units.MiB))
+	}
+}
+
+TestGroupCount := func() {
+	test.isEqual(2, resources.groupCount(`["a","b"]`))
+	for invalid in [undefined, "", "invalid", "{}", "null", "[]"] {
+		test.isEqual(0, resources.groupCount(invalid))
+	}
+}

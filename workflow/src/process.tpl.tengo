@@ -14,6 +14,8 @@ pSpec := import("@platforma-sdk/workflow-tengo:pframes.spec")
 slices := import("@platforma-sdk/workflow-tengo:slices")
 json := import("json")
 traceLabel := import(":trace-label")
+resources := import(":resources")
+exportAbundance := import(":export-abundance")
 
 analysisSw := assets.importSoftware("@platforma-open/milaboratories.spatiotemporal-analysis.software:compartment-analysis")
 
@@ -61,13 +63,16 @@ self.body(func(inputs) {
 	// Fall back to collectColumnUniques for legacy upstreams that lack it —
 	// that path delays spec publication but keeps the dropdown working.
 	groupingDiscreteValues := ""
+	groupCount := 0
 	if hasGrouping {
 		groupingSpec := columns.getSpec(inputs.groupingColumnRef)
 		if groupingSpec.annotations != undefined && groupingSpec.annotations["pl7.app/discreteValues"] != undefined {
 			groupingDiscreteValues = groupingSpec.annotations["pl7.app/discreteValues"]
+			groupCount = resources.groupCount(groupingDiscreteValues)
 		} else {
 			groupingCol := columns.getColumn(inputs.groupingColumnRef)
 			uniques := collectColumnUniques(groupingCol)
+			groupCount = len(uniques)
 			if len(uniques) > 0 && len(uniques) <= maxDiscreteValues {
 				groupingDiscreteValues = string(json.encode(uniques))
 			}
@@ -90,46 +95,19 @@ self.body(func(inputs) {
 		traceSpec = f.spec
 	}
 
-	// Build input CSV with hardcoded column names. With a subset, the abundance is the
-	// filtered primary and the sample metadata fills its rows only.
-	csvBuilder := undefined
-	addColumn := undefined
-	abundanceColumn := columns.getColumn(inputs.abundanceRef)
-	if is_undefined(filterColumn) {
-		csvBuilder = pframes.csvFileBuilder()
-		csvBuilder.add(abundanceColumn, {header: "abundance"})
-		addColumn = csvBuilder.add
-	} else {
-		csvBuilder = pframes.tableBuilder("csv").setColumnJoin("left")
-		csvBuilder.addPrimary("main", {
-			__isPrimaryRef: "v1",
-			column: abundanceColumn,
-			filter: filterColumn
-		}, {header: "abundance"})
-		addColumn = csvBuilder.addColumn
-	}
-	csvBuilder.setAxisHeader(abundanceSpec.axesSpec[0].name, "sampleId")
-	csvBuilder.setAxisHeader(abundanceSpec.axesSpec[1].name, "elementId")
-
+	metadata := []
 	if hasSubject {
-		addColumn(columns.getColumn(inputs.subjectColumnRef), {header: "subject"})
+		metadata = append(metadata, { name: "subject", column: columns.getColumn(inputs.subjectColumnRef) })
 	}
 	if hasGrouping {
-		addColumn(columns.getColumn(inputs.groupingColumnRef), {header: "grouping"})
+		metadata = append(metadata, { name: "grouping", column: columns.getColumn(inputs.groupingColumnRef) })
 	}
 	if hasTimepoint {
-		addColumn(columns.getColumn(inputs.temporalColumnRef), {header: "timepoint"})
+		metadata = append(metadata, { name: "timepoint", column: columns.getColumn(inputs.temporalColumnRef) })
 	}
+	inputCsv := exportAbundance(columns.getColumn(inputs.abundanceRef), filterColumn, metadata)
 
-	csvBuilder.mem("8GiB")
-	csvBuilder.cpu(1)
-	inputCsv := csvBuilder.build()
-
-	// Run Python analysis
-	f := exec.formula
-	// 2x measured need at 50 groups
-	analysisRam := f.size("csv").times(103).plus(f.gib(2)).
-		atLeast(f.gib(4)).staticFallback(f.gib(8))
+	analysisRam := resources.analysisRam(hasGrouping, groupCount)
 	runAnalysis := exec.builder().
 		software(analysisSw).
 		resources({ onCPU: { cpu: 4, ram: analysisRam } }).

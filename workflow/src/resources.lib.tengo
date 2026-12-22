@@ -1,0 +1,28 @@
+json := import("json")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+units := import("@platforma-sdk/workflow-tengo:units")
+
+// Malformed or missing metadata must not reduce the request.
+groupCount := func(annotation) {
+	if !is_string(annotation) {
+		return 0
+	}
+	values := json.decode(annotation)
+	return is_array(values) ? len(values) : 0
+}
+
+// The measured CSV multipliers cover up to 50 and 100 groups respectively.
+// When a grouping column lacks a usable group count, budget for the larger case.
+analysisRam := func(hasGrouping, groupCount) {
+	wide := hasGrouping && (groupCount == 0 || groupCount > 50)
+	return f.size("csv").times(wide ? 180 : 103).plus(f.gib(2)).
+		atLeast(f.gib(4)).staticFallback(f.gib(8))
+}
+
+export {
+	groupCount: groupCount,
+	analysisRam: analysisRam,
+	exportSlope: 20,
+	exportIntercept: 2 * units.GiB,
+	exportFloor: 4 * units.GiB
+}
