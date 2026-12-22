@@ -13,8 +13,11 @@ TestAnalysisMemory := func() {
 	test.isEqual(4 * units.GiB, evaluate(false, 0, 1))
 	test.isEqual(105 * units.GiB, evaluate(false, 0, units.GiB))
 	test.isEqual(105 * units.GiB, evaluate(true, 50, units.GiB))
+	// Preserve twice the measured peak for wide grouped tables.
+	test.isTrue(evaluate(true, 64, 437 * units.MiB) >= 71 * units.GiB)
+	test.isTrue(evaluate(true, 100, 109 * units.MiB) >= 26 * units.GiB)
 	for count in [0, 51, 64, 100] {
-		test.isEqual(182 * units.GiB, evaluate(true, count, units.GiB))
+		test.isEqual(232 * units.GiB, evaluate(true, count, units.GiB))
 		test.isEqual(8 * units.GiB, f.fallbackOf(resources.analysisRam(true, count)))
 	}
 }
@@ -32,7 +35,8 @@ TestExportMemory := func() {
 			return f.evaluateResource(ast, { size: func(files) { return bytes } }, "ram")
 		}
 		test.isEqual(4 * units.GiB, eval(1))
-		test.isEqual(12 * units.GiB, eval(512 * units.MiB))
+		test.isEqual(19 * units.GiB, eval(512 * units.MiB))
+		test.isTrue(eval(560 * units.MiB) >= 20599 * units.MiB)
 	}
 }
 
