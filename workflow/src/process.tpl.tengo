@@ -3,7 +3,6 @@
 // before upstream data computation completes.
 
 self := import("@platforma-sdk/workflow-tengo:tpl")
-exec := import("@platforma-sdk/workflow-tengo:exec")
 execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
 execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
 feats := import("@platforma-sdk/workflow-tengo:feats")
@@ -107,10 +106,8 @@ self.body(func(inputs) {
 	}
 	inputCsv := exportAbundance(columns.getColumn(inputs.abundanceRef), filterColumn, metadata)
 
-	analysisRam := resources.analysisRam(hasGrouping, groupCount)
-	runAnalysis := exec.builder().
+	runAnalysis := resources.analysis(hasGrouping, groupCount, execLimits.oomFallbacksSupported(execConstants.HEAVY_QUEUE)).
 		software(analysisSw).
-		resources({ onCPU: { cpu: 4, ram: analysisRam } }).
 		addFile("input.csv", inputCsv, { tag: "csv" }).
 		arg("input.csv").
 		arg("--calculation-mode").arg(mode).
@@ -159,11 +156,6 @@ self.body(func(inputs) {
 		runAnalysis = runAnalysis.saveFile("result_per_subject.csv")
 	}
 
-	// Without OOM reporting, oomRetry() starts with the largest retry
-	// allocation. Keep the original request on unsupported queues.
-	if execLimits.oomFallbacksSupported(execConstants.HEAVY_QUEUE) {
-		runAnalysis.oomRetry()
-	}
 	runAnalysis = runAnalysis.run()
 
 	elementAxisSpec := abundanceSpec.axesSpec[1]
@@ -423,12 +415,7 @@ self.body(func(inputs) {
 	}
 
 	mainCsv := runAnalysis.getFile("result_main.csv")
-	mainOpts := { cpu: 1, splitDataAndSpec: true }
-	// Older backends cannot determine input size.
-	// Preserve the previous 8 GiB allocation on those backends.
-	if !feats.hasBlobSize {
-		mainOpts.mem = "8GiB"
-	}
+	mainOpts := resources.importOptions(feats.hasBlobSize)
 	mainPf := buildTracedPf(xsv.importFile(mainCsv, "csv", mainImportParams, mainOpts))
 
 	// Heatmap PFrame
