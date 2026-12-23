@@ -596,7 +596,7 @@ self.body(func(inputs) {
 			columns: perSubjectColumns,
 			storageFormat: "Parquet",
 			partitionKeyLength: 0
-		}, {cpu: 1, mem: "8GiB", splitDataAndSpec: true}))
+		}, resources.importOptions(feats.hasBlobSize)))
 	}
 
 	// Flat return map — outer template reads each via processResult.output("key").
