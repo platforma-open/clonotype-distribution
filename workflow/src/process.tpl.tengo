@@ -440,7 +440,7 @@ self.body(func(inputs) {
 			}],
 			storageFormat: "Parquet",
 			partitionKeyLength: 0
-		}, {cpu: 1, mem: "8GiB", splitDataAndSpec: true}))
+		}, resources.fixedImportOptions()))
 	}
 
 	// Temporal line PFrame
@@ -465,7 +465,7 @@ self.body(func(inputs) {
 			}],
 			storageFormat: "Parquet",
 			partitionKeyLength: 0
-		}, {cpu: 1, mem: "8GiB", splitDataAndSpec: true}))
+		}, resources.fixedImportOptions()))
 	}
 
 	// Prevalence histogram PFrame (only when subject variable is set)
@@ -490,7 +490,7 @@ self.body(func(inputs) {
 			}],
 			storageFormat: "Parquet",
 			partitionKeyLength: 0
-		}, {cpu: 1, mem: "8GiB", splitDataAndSpec: true}))
+		}, resources.fixedImportOptions()))
 	}
 
 	// R3: per-subject detail PFrame (axes: [elementId, subject])

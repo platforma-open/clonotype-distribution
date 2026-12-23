@@ -40,7 +40,7 @@ TestExportMemory := func() {
 		resources.exportWorkflow(wf, hasSize)
 		return opts
 	}
-	test.isEqual({ cpu: 1, mem: "8GiB" }, settings(false))
+	test.isEqual({ cpu: 1, slope: 0, floor: 8 * units.GiB, intercept: 8 * units.GiB }, settings(false))
 	opts := settings(true)
 	test.isEqual({ cpu: 1, floor: 4 * units.GiB, intercept: 2 * units.GiB, slope: 34 }, opts)
 	for retry in [false, true] {
@@ -65,7 +65,7 @@ TestGroupCount := func() {
 
 TestImportMemory := func() {
 	test.isEqual({ cpu: 1, splitDataAndSpec: true }, resources.importOptions(true))
-	test.isEqual({ cpu: 1, splitDataAndSpec: true, mem: "8GiB" }, resources.importOptions(false))
+	test.isEqual({ cpu: 1, splitDataAndSpec: true, memSlope: 0, memFloor: 8 * units.GiB, memIntercept: 8 * units.GiB }, resources.importOptions(false))
 }
 
 TestAnalysisRetries := func() {

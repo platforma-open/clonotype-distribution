@@ -31,6 +31,9 @@ analysis := func(grouped, count, canRetry) {
 	return cmd
 }
 
+// Flat PT formulas keep the initial allocation and allow OOM retries on supported queues.
+fixedRam := 8 * units.GiB
+
 exportWorkflow := func(wf, hasBlobSize) {
 	wf.cpu(1)
 	// Older backends cannot determine input size.
@@ -38,19 +41,20 @@ exportWorkflow := func(wf, hasBlobSize) {
 	if hasBlobSize {
 		wf.memFloor(4 * units.GiB).memIntercept(2 * units.GiB).memSlope(34)
 	} else {
-		wf.mem("8GiB")
+		wf.memSlope(0).memFloor(fixedRam).memIntercept(fixedRam)
 	}
 	return wf
 }
 
+fixedImportOptions := func() {
+	return { cpu: 1, splitDataAndSpec: true, memSlope: 0, memFloor: fixedRam, memIntercept: fixedRam }
+}
+
 importOptions := func(hasBlobSize) {
-	mainOpts := { cpu: 1, splitDataAndSpec: true }
-	// Older backends cannot determine input size.
-	// Preserve the previous 8 GiB allocation on those backends.
 	if !hasBlobSize {
-		mainOpts.mem = "8GiB"
+		return fixedImportOptions()
 	}
-	return mainOpts
+	return { cpu: 1, splitDataAndSpec: true }
 }
 
 export {
@@ -58,5 +62,6 @@ export {
 	analysisRam: analysisRam,
 	analysis: analysis,
 	exportWorkflow: exportWorkflow,
+	fixedImportOptions: fixedImportOptions,
 	importOptions: importOptions
 }
