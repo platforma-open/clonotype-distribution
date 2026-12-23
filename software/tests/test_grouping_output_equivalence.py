@@ -1,6 +1,7 @@
 """Verify that grouping changes preserve every CSV exported by the CLI."""
 
 import sys
+from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -108,6 +109,14 @@ def test_grouping_csv_equivalence(tmp_path, monkeypatch, normalization, mode, wi
     run(original)
     for path in original.iterdir():
         assert (actual / path.name).read_bytes() == path.read_bytes(), path.name
+
+    # The intra-subject case writes all eight tables. Freeze the CLI outputs
+    # from b95f058 before the pivot change, allowing only float roundoff across platforms.
+    if mode == "intra-subject":
+        golden = Path(__file__).parent / "golden" / "grouping" / normalization
+        assert {p.name for p in golden.iterdir()} == {p.name for p in actual.iterdir()}
+        for path in golden.iterdir():
+            assert_frame_equal(pl.read_csv(actual / path.name), pl.read_csv(path), abs_tol=1e-14, rel_tol=0)
 
 
 def test_edge_cases_and_top_n_tie():

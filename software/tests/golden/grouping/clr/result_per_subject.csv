@@ -1,0 +1,5 @@
+elementId,subject,ri,dominant,breadth,peakTimepoint,temporalShiftIndex,log2KineticDelta,log2PeakDelta
+x,A,1.0,total,1,t1,-0.35595507774220103,0.0,0.0
+x,B,1.0,total,1,t1,-0.35595507774220103,0.0,0.0
+y,A,1.0,maximum,1,t2,NaN,0.0,0.0
+y,B,1.0,maximum,1,t2,NaN,0.0,0.0
