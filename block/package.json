@@ -49,7 +49,7 @@
       "support": "mailto:support@milaboratories.com",
       "description": "Profiles clonal abundance across tissue compartments, timepoints, and subjects — computing restriction, temporal expansion, and cross-subject convergence metrics.",
       "longDescription": "file:../docs/description.md",
-      "changelog": "file:../CHANGELOG.md",
+      "changelog": "file:CHANGELOG.md",
       "tags": [
         "AIRR",
         "downstream",

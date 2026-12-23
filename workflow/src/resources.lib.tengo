@@ -1,0 +1,67 @@
+exec := import("@platforma-sdk/workflow-tengo:exec")
+json := import("json")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+units := import("@platforma-sdk/workflow-tengo:units")
+
+// Malformed or missing metadata must not reduce the request.
+groupCount := func(annotation) {
+	if !is_string(annotation) {
+		return 0
+	}
+	values := json.decode(annotation)
+	return is_array(values) ? len(values) : 0
+}
+
+// The measured CSV multipliers cover up to 50 and 100 groups respectively.
+// When a grouping column lacks a usable group count, budget for the larger case.
+// Backends without resource formulas use the previous 8 GiB request.
+analysisRam := func(hasGrouping, groupCount) {
+	wide := hasGrouping && (groupCount == 0 || groupCount > 50)
+	return f.size("csv").times(wide ? 230 : 103).plus(f.gib(2)).
+		atLeast(f.gib(4)).staticFallback(f.gib(8))
+}
+
+analysis := func(grouped, count, canRetry) {
+	cmd := exec.builder().resources({ onCPU: { cpu: 4, ram: analysisRam(grouped, count) } })
+	// Without OOM reporting, oomRetry() starts with the largest retry
+	// allocation. Keep the original request on unsupported queues.
+	if canRetry {
+		cmd.oomRetry()
+	}
+	return cmd
+}
+
+// Flat PT formulas keep the initial allocation and allow OOM retries on supported queues.
+fixedRam := 8 * units.GiB
+
+exportWorkflow := func(wf, hasBlobSize) {
+	wf.cpu(1)
+	// Older backends cannot determine input size.
+	// Preserve the previous 8 GiB allocation on those backends.
+	if hasBlobSize {
+		wf.memFloor(4 * units.GiB).memIntercept(2 * units.GiB).memSlope(34)
+	} else {
+		wf.memSlope(0).memFloor(fixedRam).memIntercept(fixedRam)
+	}
+	return wf
+}
+
+fixedImportOptions := func() {
+	return { cpu: 1, splitDataAndSpec: true, memSlope: 0, memFloor: fixedRam, memIntercept: fixedRam }
+}
+
+importOptions := func(hasBlobSize) {
+	if !hasBlobSize {
+		return fixedImportOptions()
+	}
+	return { cpu: 1, splitDataAndSpec: true }
+}
+
+export {
+	groupCount: groupCount,
+	analysisRam: analysisRam,
+	analysis: analysis,
+	exportWorkflow: exportWorkflow,
+	fixedImportOptions: fixedImportOptions,
+	importOptions: importOptions
+}

@@ -1,0 +1,83 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+pt := import("@platforma-sdk/workflow-tengo:pt")
+sizing := import("@platforma-sdk/workflow-tengo:pt.sizing")
+units := import("@platforma-sdk/workflow-tengo:units")
+resources := import(":resources")
+
+TestAnalysisMemory := func() {
+	evaluate := func(grouped, count, bytes) {
+		ram := resources.analysisRam(grouped, count)
+		ast := f.resolveAst(ram, { csv: ["input.csv"] }, ["input.csv"])
+		return f.evaluateResource(ast, { size: func(files) { return bytes } }, "ram")
+	}
+	test.isEqual(4 * units.GiB, evaluate(false, 0, 1))
+	test.isEqual(105 * units.GiB, evaluate(false, 0, units.GiB))
+	test.isEqual(105 * units.GiB, evaluate(true, 50, units.GiB))
+	// Preserve twice the measured peak for wide grouped tables.
+	test.isTrue(evaluate(true, 64, 437 * units.MiB) >= 71 * units.GiB)
+	test.isTrue(evaluate(true, 100, 109 * units.MiB) >= 26 * units.GiB)
+	for count in [0, 51, 64, 100] {
+		test.isEqual(232 * units.GiB, evaluate(true, count, units.GiB))
+		test.isEqual(8 * units.GiB, f.fallbackOf(resources.analysisRam(true, count)))
+	}
+}
+
+TestExportMemory := func() {
+	settings := func(hasSize) {
+		wf := pt.workflow()
+		opts := {}
+		cpu := wf.cpu
+		mem := wf.mem
+		floor := wf.memFloor
+		intercept := wf.memIntercept
+		slope := wf.memSlope
+		wf.cpu = func(v) { opts.cpu = v; return cpu(v) }
+		wf.mem = func(v) { opts.mem = v; return mem(v) }
+		wf.memFloor = func(v) { opts.floor = v; return floor(v) }
+		wf.memIntercept = func(v) { opts.intercept = v; return intercept(v) }
+		wf.memSlope = func(v) { opts.slope = v; return slope(v) }
+		resources.exportWorkflow(wf, hasSize)
+		return opts
+	}
+	test.isEqual({ cpu: 1, slope: 0, floor: 8 * units.GiB, intercept: 8 * units.GiB }, settings(false))
+	opts := settings(true)
+	test.isEqual({ cpu: 1, floor: 4 * units.GiB, intercept: 2 * units.GiB, slope: 34 }, opts)
+	for retry in [false, true] {
+		opts.canRetry = retry
+		ram := sizing.ramFormula(opts)
+		ast := f.resolveAst(ram, {}, ["abundance"])
+		eval := func(bytes) {
+			return f.evaluateResource(ast, { size: func(files) { return bytes } }, "ram")
+		}
+		test.isEqual(4 * units.GiB, eval(1))
+		test.isEqual(19 * units.GiB, eval(512 * units.MiB))
+		test.isTrue(eval(560 * units.MiB) >= 20599 * units.MiB)
+	}
+}
+
+TestGroupCount := func() {
+	test.isEqual(2, resources.groupCount(`["a","b"]`))
+	for invalid in [undefined, "", "invalid", "{}", "null", "[]"] {
+		test.isEqual(0, resources.groupCount(invalid))
+	}
+}
+
+TestImportMemory := func() {
+	test.isEqual({ cpu: 1, splitDataAndSpec: true }, resources.importOptions(true))
+	test.isEqual({ cpu: 1, splitDataAndSpec: true, memSlope: 0, memFloor: 8 * units.GiB, memIntercept: 8 * units.GiB }, resources.importOptions(false))
+}
+
+TestAnalysisRetries := func() {
+	for enabled in [false, true] {
+		cmd := resources.analysis(true, 51, enabled)
+		test.isEqual(8 * units.GiB, cmd._ramRequest())
+		if enabled {
+			for bytes in [16 * units.GiB, 32 * units.GiB] {
+				cmd = cmd._fallbackEntries().OOM[0].builder
+				test.isEqual(string(bytes) + "b", cmd._ramRequest())
+			}
+		}
+		test.isTrue(is_undefined(cmd._fallbackEntries()), "no additional retries")
+	}
+}
